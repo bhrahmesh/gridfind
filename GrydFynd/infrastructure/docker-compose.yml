@@ -1,0 +1,72 @@
+# ============================================================
+# GrydFynd — Local Development Infrastructure
+# ============================================================
+# Usage:
+#   docker compose up -d          → Start all services
+#   docker compose down           → Stop (data persisted in volumes)
+#   docker compose down -v        → Stop AND delete all data
+#   docker compose logs -f db     → Follow PostgreSQL logs
+# ============================================================
+
+services:
+
+  # ----------------------------------------------------------
+  # PostgreSQL 16 — Authoritative persistent data store
+  # ----------------------------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: grydfynd_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-grydfynd}
+      POSTGRES_USER: ${DB_USERNAME:-grydfynd_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-grydfynd_pass}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - grydfynd_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-grydfynd_user} -d ${DB_NAME:-grydfynd}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    networks:
+      - grydfynd_net
+
+  # ----------------------------------------------------------
+  # pgAdmin 4 — Optional database GUI (comment out if unused)
+  # ----------------------------------------------------------
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: grydfynd_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@grydfynd.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - grydfynd_net
+    profiles:
+      - tools
+
+# ----------------------------------------------------------
+# Volumes
+# ----------------------------------------------------------
+volumes:
+  grydfynd_pg_data:
+    driver: local
+    name: grydfynd_pg_data
+
+# ----------------------------------------------------------
+# Networks
+# ----------------------------------------------------------
+networks:
+  grydfynd_net:
+    driver: bridge
+    name: grydfynd_net

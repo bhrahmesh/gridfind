@@ -1,0 +1,49 @@
+# Isolated PostgreSQL test profile (never uses the development database)
+spring:
+  datasource:
+    url: jdbc:postgresql://${TEST_DB_HOST:172.29.90.142}:${TEST_DB_PORT:5432}/${TEST_DB_NAME:grydfynd_test}
+    username: ${TEST_DB_USERNAME:grydfynd_user}
+    password: ${TEST_DB_PASSWORD:grydfynd_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
+grydfynd:
+  booking:
+    hold-duration-minutes: 10
+    expiry-check-interval-ms: 60000
+    expiry-batch-size: 50
+    dev-confirmation-enabled: true
+    idempotency-ttl-hours: 24
+  payment:
+    gateway-enabled: false
+    simulated-gateway-enabled: false
+    production-refund-enabled: false
+    max-payment-pending-extension-minutes: 5
+    payment-order-validity-minutes: 5
+    unresolved-recovery-interval-ms: 60000
+    refund-dispatch-batch-size: 25
+    reconciliation-batch-size: 25
+    reconciliation-lease-seconds: 60
+    reconciliation-initial-delay-seconds: 30
+    reconciliation-max-delay-seconds: 900
+    reconciliation-max-attempts: 10
+    webhook-retry-delay-seconds: 15
+    webhook-max-retries: 5
+    razorpay:
+      test-mode: true
+      base-url: https://api.razorpay.com/v1
+      key-id: ""
+      key-secret: ""
+      webhook-secret: ""
+      connect-timeout-ms: 2000
+      read-timeout-ms: 3000

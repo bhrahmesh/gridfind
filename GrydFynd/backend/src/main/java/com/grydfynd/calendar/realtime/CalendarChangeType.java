@@ -1,0 +1,15 @@
+package com.grydfynd.calendar.realtime;
+
+public enum CalendarChangeType {
+    HOLD_CREATED,
+    HOLD_EXPIRED,
+    HOLD_CANCELLED,
+    BOOKING_CREATED,
+    BOOKING_CONFIRMED,
+    BOOKING_CANCELLED,
+    PAYMENT_RECORDED,
+    MAINTENANCE_CREATED,
+    MAINTENANCE_UPDATED,
+    MAINTENANCE_RELEASED,
+    VENUE_CONFIG_UPDATED
+}

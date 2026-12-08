@@ -1,0 +1,15 @@
+# Accounting Posting Rules & Mapping
+
+All monetary amounts use signed 64-bit integer paise (`BIGINT`), currency `INR`, and post inside `LedgerPostingEngine` under idempotent `(accounting_book_id, source_event_type, source_event_id, posting_purpose)` constraints.
+
+| Operational Event | Condition | Ledger Transaction Type | Debit Leg(s) | Credit Leg(s) | Side Effects |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Online Payment Capture** (`PAYMENT_CAPTURED_ONLINE`) | Normal captured `GATEWAY_VERIFIED` or `SIMULATED_DEV` payment | `PAYMENT_CAPTURE` | `GATEWAY_CLEARING` (`gross`) | `OWNER_PAYABLE` (`gross`) | Creates immutable `CommissionSnapshot`; creates `SettlementAccrual` |
+| **Commission Recognition** (when snapshot commission > 0 and online/platform-held) | Same capture event (`postingPurpose=COMMISSION`) | `COMMISSION_RECOGNITION` | `OWNER_PAYABLE` (`comm`) | `PLATFORM_COMMISSION_REVENUE` (`comm`) | Sets snapshot `RECOGNIZED`; deducts from `SettlementAccrual.netAccrualPaise` |
+| **Late / Unallocated Capture** (`LATE_CAPTURE_UNALLOCATED`) | `isLateCapture = true` or `PaymentCompensation` exists | `LATE_UNALLOCATED_CAPTURE` | `GATEWAY_CLEARING` (`gross`) | `CUSTOMER_UNALLOCATED_FUNDS` (`gross`) | Commission `NOT_APPLICABLE` (`0`); **no** `OWNER_PAYABLE`; **no** `SettlementAccrual`; slot stays `EXPIRED` |
+| **Offline Staff Payment** (`PAYMENT_RECORDED_OFFLINE`) | Policy does not apply to `STAFF_RECORDED` (`ONLINE_ONLY`) | `NOOP` | *(none — owner-held)* | *(none — owner-held)* | Tracked in `ownerHeldOfflineNetPaise`; zero `OWNER_PAYABLE`; zero settlement accrual |
+| **Offline Staff Payment** (`PAYMENT_RECORDED_OFFLINE`) | Policy applies to offline (`ALL_SOURCES` / `OFFLINE_ONLY`) and commission > 0 | `COMMISSION_RECEIVABLE` | `OWNER_COMMISSION_RECEIVABLE` (`comm`) | `PLATFORM_COMMISSION_REVENUE` (`comm`) | Still zero `OWNER_PAYABLE` and zero settlement accrual |
+| **Gateway Refund Processed** (`REFUND_PROCESSED_GATEWAY`) | Linked to normal `PAYMENT_CAPTURE` | `REFUND_SETTLEMENT` (+ optional `COMMISSION_REVERSAL`) | `OWNER_PAYABLE` (`refund`); `PLATFORM_COMMISSION_REVENUE` (`commRev`) | `GATEWAY_CLEARING` (`refund`); `OWNER_PAYABLE` (`commRev`) | Updates cumulative reversed commission & deducts refund from `SettlementAccrual` |
+| **Compensation Refund Processed** (`REFUND_PROCESSED_GATEWAY`) | Refund linked to `PaymentCompensation` or late capture | `COMPENSATION_REFUND` | `CUSTOMER_UNALLOCATED_FUNDS` (`refund`) | `GATEWAY_CLEARING` (`refund`) | Clears customer liability back to zero |
+| **Offline Refund Processed** (`REFUND_PROCESSED_OFFLINE`) | `STAFF_RECORDED` refund | `NOOP` / reversal of receivable commission if any | `PLATFORM_COMMISSION_REVENUE` (if commission reversed) | `OWNER_COMMISSION_RECEIVABLE` (if reversed) | Original payment history preserved; owner-held offline net reduced |
+| **Payment Correction** (`PAYMENT_CORRECTION_RECORDED`) | Downward/void correction on posted capture | `PAYMENT_CORRECTION_ADJUSTMENT` / `TRANSACTION_REVERSAL` | `OWNER_PAYABLE` (`delta`) | `GATEWAY_CLEARING` (`delta`) | Never mutates original `ledger_transactions` or `payment_records` |

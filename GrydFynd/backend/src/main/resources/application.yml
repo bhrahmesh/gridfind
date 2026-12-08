@@ -1,0 +1,130 @@
+# ============================================================
+# GrydFynd Backend — Base Application Configuration
+# ============================================================
+# Active profile is selected via SPRING_PROFILES_ACTIVE env var.
+# Default: dev  (see application-dev.yml for dev overrides)
+# ============================================================
+
+spring:
+  application:
+    name: grydfynd-backend
+  profiles:
+    active: dev
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:172.29.90.142}:${DB_PORT:5432}/${DB_NAME:grydfynd}
+    username: ${DB_USERNAME:grydfynd_user}
+    password: ${DB_PASSWORD:grydfynd_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: GrydFyndHikariPool
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1800000
+      connection-test-query: SELECT 1
+
+  # Flyway is the ONLY authority for schema changes.
+  # Hibernate must NEVER create or alter tables.
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        default_schema: public
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+    out-of-order: false
+    validate-on-migrate: true
+    table: flyway_schema_history
+
+# Spring Actuator — expose health and info endpoints
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+  info:
+    env:
+      enabled: true
+
+# Application info (shown at /actuator/info)
+info:
+  app:
+    name: GrydFynd Backend
+    description: Smart Turf Booking & Management System
+    version: 0.0.1-SNAPSHOT
+
+# GrydFynd custom configuration
+grydfynd:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  booking:
+    hold-duration-minutes: ${BOOKING_HOLD_DURATION_MINUTES:10}
+    expiry-check-interval-ms: ${BOOKING_EXPIRY_CHECK_MS:15000}
+    expiry-batch-size: ${BOOKING_EXPIRY_BATCH_SIZE:50}
+    dev-confirmation-enabled: ${BOOKING_DEV_CONFIRM_ENABLED:false}
+    idempotency-ttl-hours: ${BOOKING_IDEMPOTENCY_TTL_HOURS:24}
+  payment:
+    gateway-enabled: ${PAYMENT_GATEWAY_ENABLED:false}
+    simulated-gateway-enabled: ${PAYMENT_SIMULATED_ENABLED:false}
+    production-refund-enabled: ${PAYMENT_PRODUCTION_REFUND_ENABLED:false}
+    max-payment-pending-extension-minutes: ${PAYMENT_MAX_EXTENSION_MINUTES:5}
+    payment-order-validity-minutes: ${PAYMENT_ORDER_VALIDITY_MINUTES:5}
+    unresolved-recovery-interval-ms: ${PAYMENT_RECOVERY_INTERVAL_MS:30000}
+    refund-dispatch-batch-size: ${PAYMENT_REFUND_DISPATCH_BATCH_SIZE:25}
+    reconciliation-batch-size: ${PAYMENT_RECONCILIATION_BATCH_SIZE:25}
+    reconciliation-lease-seconds: ${PAYMENT_RECONCILIATION_LEASE_SECONDS:60}
+    reconciliation-initial-delay-seconds: ${PAYMENT_RECONCILIATION_INITIAL_DELAY_SECONDS:30}
+    reconciliation-max-delay-seconds: ${PAYMENT_RECONCILIATION_MAX_DELAY_SECONDS:900}
+    reconciliation-max-attempts: ${PAYMENT_RECONCILIATION_MAX_ATTEMPTS:10}
+    webhook-retry-delay-seconds: ${PAYMENT_WEBHOOK_RETRY_DELAY_SECONDS:15}
+    webhook-max-retries: ${PAYMENT_WEBHOOK_MAX_RETRIES:5}
+    razorpay:
+      test-mode: ${RAZORPAY_TEST_MODE:true}
+      base-url: ${RAZORPAY_BASE_URL:https://api.razorpay.com/v1}
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+      connect-timeout-ms: ${RAZORPAY_CONNECT_TIMEOUT_MS:5000}
+      read-timeout-ms: ${RAZORPAY_READ_TIMEOUT_MS:10000}
+  calendar:
+    max-range-days: ${CALENDAR_MAX_RANGE_DAYS:31}
+    max-grounds: ${CALENDAR_MAX_GROUNDS:50}
+  financial:
+    production-commission-enabled: ${FIN_PRODUCTION_COMMISSION_ENABLED:false}
+    tax-invoicing-enabled: ${FIN_TAX_INVOICING_ENABLED:false}
+    payout-execution-enabled: ${FIN_PAYOUT_EXECUTION_ENABLED:false}
+    default-test-commission-bps: ${FIN_DEFAULT_TEST_COMMISSION_BPS:300}
+    document-storage-dir: ${FIN_DOCUMENT_STORAGE_DIR:./data/financial-documents}
+    posting-batch-size: ${FIN_POSTING_BATCH_SIZE:25}
+    posting-lease-seconds: ${FIN_POSTING_LEASE_SECONDS:60}
+    posting-max-attempts: ${FIN_POSTING_MAX_ATTEMPTS:10}
+    document-batch-size: ${FIN_DOCUMENT_BATCH_SIZE:20}
+    document-lease-seconds: ${FIN_DOCUMENT_LEASE_SECONDS:60}
+    document-max-attempts: ${FIN_DOCUMENT_MAX_ATTEMPTS:5}
+    worker-interval-ms: ${FIN_WORKER_INTERVAL_MS:30000}
+  websocket:
+    heartbeat-ms: ${WS_HEARTBEAT_MS:10000}
+    max-total-sessions: ${WS_MAX_TOTAL_SESSIONS:1000}
+    max-sessions-per-user: ${WS_MAX_SESSIONS_PER_USER:10}
+    session-sweep-interval-ms: ${WS_SESSION_SWEEP_MS:5000}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    root: INFO
+    com.grydfynd: DEBUG
+    org.flywaydb: INFO
